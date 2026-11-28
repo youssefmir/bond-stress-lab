@@ -2,9 +2,11 @@
 
 How much interest-rate risk would a portfolio manager remove by moving €10,000 from a ten-year bond into a two-year bond? Bond Stress Lab reprices both allocations with the same starting capital and market scenario. A risk analyst can trace the difference to each holding and export the calculation for a colleague to reproduce.
 
-[Open the worked example](https://bond-stress-lab.vercel.app/?cas=entretien#comparer) · [Présenter le projet en entretien (français)](docs/entretien.md)
+[Open the dashboard](https://bond-stress-lab.vercel.app/) · [Open the worked example](https://bond-stress-lab.vercel.app/?cas=entretien#comparer) · [Présenter le projet en entretien (français)](docs/entretien.md)
 
-![Bond Stress Lab showing the impact of a change in allocation](docs/demo.png)
+![The Bond Stress Lab dashboard showing interest-rate history, the maturity breakdown, a loss alert and the holdings table](docs/demo.png)
+
+The French-language workspace opens on a ten-holding model portfolio. Select a position to inspect its cash flows and sensitivity. In **Validation**, preview a proposed transfer and confirm it to update the simulated allocation. The dashboard includes 41 dated ECB observations for the two- and ten-year rates between 1 October and 26 November 2026. The positions table offers sorting, maturity groups and filtered totals. Its options menu previews the empty, loading and error states. [Historical observations and source](public/data/desk-history.json)
 
 ## Reproduce the portfolio decision
 

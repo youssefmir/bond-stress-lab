@@ -15,16 +15,53 @@ import { answerQuestion } from "./assistant.mjs";
 import { parseScenarioRequest } from "./commands.mjs";
 import { mergeBook } from "./market.mjs";
 
-const initialPositions = [
-  { name: "Obligation 2 ans", years: 2, coupon: 2, nominal: 40000 },
-  { name: "Obligation 5 ans", years: 5, coupon: 3, nominal: 35000 },
-  { name: "Obligation 10 ans", years: 10, coupon: 3.5, nominal: 25000 },
+// Model bonds with annual fixed coupons, valued on the same sovereign spot curve.
+const corePositions = [
+  { name: "Réserve euro 1 an", years: 1, coupon: 2.0, nominal: 155000 },
+  { name: "Trésorerie euro 2 ans", years: 2, coupon: 2.25, nominal: 130000 },
+  { name: "Allocation courte 3 ans", years: 3, coupon: 2.5, nominal: 110000 },
+  { name: "Coupon fixe 4 ans", years: 4, coupon: 2.75, nominal: 95000 },
+  { name: "Référence euro 5 ans", years: 5, coupon: 3.0, nominal: 145000 },
+  {
+    name: "Allocation intermédiaire 6 ans",
+    years: 6,
+    coupon: 3.0,
+    nominal: 80000,
+  },
+  { name: "Réserve longue 7 ans", years: 7, coupon: 3.25, nominal: 105000 },
+  { name: "Coupon fixe 8 ans", years: 8, coupon: 3.25, nominal: 75000 },
+  { name: "Allocation longue 9 ans", years: 9, coupon: 3.5, nominal: 50000 },
+  { name: "Référence euro 10 ans", years: 10, coupon: 3.5, nominal: 55000 },
 ];
+const defensivePositions = [215000, 195000, 120000, 90000, 85000, 45000].map(
+  (nominal, index) => ({ ...corePositions[index], nominal }),
+);
+const presets = {
+  core: {
+    name: "Allocation centrale",
+    positions: corePositions,
+    target: 50000,
+  },
+  defensive: {
+    name: "Allocation défensive",
+    positions: defensivePositions,
+    target: 37500,
+  },
+};
+const names = {
+  core: presets.core.name,
+  defensive: presets.defensive.name,
+  interview: "Cas d’entretien",
+  imported: "Dossier importé",
+};
+const copyPositions = (positions) => positions.map((row) => ({ ...row }));
+let portfolioId = "core";
+const storedPositions = new Map();
 const state = {
-  positions: initialPositions.map((row) => ({ ...row })),
+  positions: copyPositions(corePositions),
   mode: "parallel",
   shift: 100,
-  target: 5000,
+  target: presets.core.target,
   question: "Quelle position explique le plus la variation du portefeuille ?",
 };
 const el = (id) => document.getElementById(id);
@@ -47,15 +84,19 @@ const date = (day) =>
     year: "numeric",
     timeZone: "UTC",
   });
-const initialTransfer = { fromIndex: 2, toIndex: 0, amount: 10000 };
+const status = (kind) =>
+  document.dispatchEvent(new CustomEvent("desk:status", { detail: kind }));
 let book, liveBook, context, plottedCurves;
-let startingPositions = initialPositions;
+let startingPositions = corePositions;
+let initializing = false;
+let initialized = false;
 let dataRevision = 0;
 let marketLabel = "";
 
 function chart(tenors, base, shock) {
   const svg = el("chart");
   const { width, height } = svg.getBoundingClientRect();
+  if (width < 75 || height < 40) return;
   svg.setAttribute("viewBox", "0 0 " + width + " " + height);
   const ns = "http://www.w3.org/2000/svg";
   svg.replaceChildren();
@@ -78,9 +119,9 @@ function chart(tenors, base, shock) {
   const y = (rate) =>
     height - 24 - ((height - 38) * (rate - bottom)) / (top - bottom);
   const label = {
-    fill: "#d4d4d4",
+    fill: "var(--muted)",
     "font-size": 12,
-    "font-family": "Helvetica Neue, Arial, sans-serif",
+    "font-family": "var(--sans)",
   };
   for (let i = 0; i <= Math.round((top - bottom) / step); i++) {
     const rate = bottom + i * step;
@@ -89,7 +130,7 @@ function chart(tenors, base, shock) {
       x2: width - 20,
       y1: y(rate),
       y2: y(rate),
-      stroke: "#414141",
+      stroke: "var(--line)",
       "stroke-width": 1,
     });
     add(
@@ -105,8 +146,8 @@ function chart(tenors, base, shock) {
       tenor + "a",
     );
   const traces = [
-    { rates: base, color: "#b3b3b3", dash: "5 5" },
-    { rates: shock, color: "#00cfba", dash: "none" },
+    { rates: base, color: "var(--muted)", dash: "5 5" },
+    { rates: shock, color: "var(--accent)", dash: "none" },
   ];
   for (const { rates, color, dash } of traces) {
     const points = tenors.map((t, i) => x(t) + "," + y(rates[i])).join(" ");
@@ -204,7 +245,8 @@ function draw() {
   el("headline").textContent = signed(context.delta) + " €";
   el("headline").title = signed(context.delta, 2) + " €";
   el("pct").textContent = signed(context.pct, 2) + " %";
-  el("pct").classList.toggle("gain", context.delta >= 0);
+  el("pct").dataset.sign =
+    context.delta < 0 ? "negative" : context.delta > 0 ? "positive" : "flat";
   el("initial").textContent = euro(context.currentValue);
   el("ending").textContent = euro(context.shockedValue);
   el("dv01").textContent = euro(context.dv01, 2);
@@ -244,8 +286,29 @@ function draw() {
       sourceLink("CSV du " + date(historicalEnd.date), historicalEnd.url),
     );
   showAnswer();
+  let transfer = null;
+  if (comparison) transfer = readTransfer();
+  document.dispatchEvent(
+    new CustomEvent("desk:model", {
+      detail: {
+        positions: state.positions,
+        risk: context,
+        book,
+        base,
+        after,
+        scenarioLabel,
+        shiftBp: history ? null : shockBp,
+        target: state.target,
+        portfolioId,
+        portfolioName: names[portfolioId],
+        transfer,
+        sourceLabel: marketLabel,
+      },
+    }),
+  );
 }
-function restoreScenario(saved, label) {
+function restoreScenario(saved, label, id) {
+  portfolioId = id;
   book = saved.book;
   state.positions = saved.positions;
   startingPositions = saved.positions.map((row) => ({ ...row }));
@@ -296,7 +359,9 @@ function bind() {
         throw new Error("Ce fichier dépasse la limite de 128 Kio.");
       const saved = importScenario(await file.text());
       if (revision !== dataRevision) return;
-      restoreScenario(saved, "Dossier ouvert");
+      rememberPositions();
+      restoreScenario(saved, "Dossier ouvert", "imported");
+      status("ready");
       el("file-note").textContent =
         "Fichier vérifié : les montants ont été recalculés.";
     } catch (error) {
@@ -422,9 +487,17 @@ function bind() {
     el("editor").close();
     draw();
   };
+
   document
-    .querySelector('nav a[href="#methode"]')
-    .addEventListener("click", () => (el("details").open = true));
+    .querySelector("#comparer .case-link")
+    .addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
+        return;
+      if (new URLSearchParams(location.search).get("cas") === "entretien") {
+        requestedPortfolio = "interview";
+        selectPortfolio(requestedPortfolio).catch(failed);
+      }
+    });
   el("refresh").onclick = async () => {
     const button = el("refresh");
     const revision = ++dataRevision;
@@ -440,8 +513,8 @@ function bind() {
       if (revision !== dataRevision) return;
       liveBook = mergeBook(liveBook, incoming);
       book = liveBook;
-      draw();
       marketLabel = "BCE vérifiée · " + date(book.snapshots.at(-1).date);
+      draw();
       el("fresh").textContent = marketLabel;
     } catch {
       if (revision === dataRevision)
@@ -453,34 +526,118 @@ function bind() {
   };
 }
 
-async function start() {
-  try {
-    const response = await fetch("./data/curves.json");
-    if (!response.ok) throw new Error("Observation indisponible");
-    const bundled = await response.json();
-    liveBook = mergeBook(bundled, bundled);
-    book = liveBook;
-    setTransferFields(state.positions, initialTransfer);
-    marketLabel =
-      "Dernier relevé intégré · " + date(book.snapshots.at(-1).date);
-    el("fresh").textContent = marketLabel;
-    if (new URLSearchParams(location.search).get("cas") === "entretien") {
-      const demo = await fetch("./data/cas-entretien.json");
-      if (!demo.ok) throw new Error("Cas d’entretien indisponible.");
-      restoreScenario(importScenario(await demo.text()), "Cas d’entretien");
-      el("file-note").textContent =
-        "Exemple daté chargé. Chaque montant a été recalculé.";
-    } else draw();
-    bind();
-    new ResizeObserver(() => {
-      if (plottedCurves) chart(...plottedCurves);
-    }).observe(el("chart"));
-  } catch (error) {
-    el("error").hidden = false;
-    el("error").textContent =
-      "Impossible de charger le portefeuille. Rechargez la page pour réessayer.";
-    console.error(error);
-    el("refresh").disabled = true;
+function rememberPositions() {
+  if (Object.hasOwn(presets, portfolioId)) {
+    storedPositions.set(portfolioId, copyPositions(state.positions));
   }
 }
+
+async function selectPortfolio(id) {
+  if (id !== "interview" && !Object.hasOwn(presets, id)) return;
+  const revision = ++dataRevision;
+  el("error").hidden = true;
+  el("refresh").disabled = false;
+  if (id === "interview") {
+    status("loading");
+    let frozen;
+    try {
+      const response = await fetch("./data/cas-entretien.json");
+      if (!response.ok) throw new Error("Cas d’entretien indisponible.");
+      frozen = importScenario(await response.text());
+    } catch (error) {
+      if (revision !== dataRevision) return;
+      throw error;
+    }
+    if (revision !== dataRevision) return;
+    rememberPositions();
+    restoreScenario(frozen, "Cas d’entretien", "interview");
+    el("file-note").textContent =
+      "Exemple daté chargé. Chaque montant a été recalculé.";
+  } else {
+    rememberPositions();
+    const preset = presets[id];
+    portfolioId = id;
+    book = liveBook;
+    state.positions = copyPositions(
+      storedPositions.get(id) ?? preset.positions,
+    );
+    startingPositions = preset.positions;
+    state.mode = "parallel";
+    state.shift = 100;
+    state.target = preset.target;
+    state.question =
+      "Quelle position explique le plus la variation du portefeuille ?";
+    const seller = state.positions.length - 1;
+    const available = calculateRisk(
+      state.positions,
+      book.tenors,
+      book.snapshots.at(-1).rates,
+      book.snapshots.at(-1).rates,
+    ).rows[seller].base;
+    setTransferFields(state.positions, {
+      fromIndex: seller,
+      toIndex: 0,
+      amount: Math.min(10000, Math.floor(available)),
+    });
+    el("question").value = "";
+    el("shift").value = state.shift;
+    el("target").value = el("compare-target").value = state.target;
+    marketLabel =
+      "Dernier relevé disponible · " + date(book.snapshots.at(-1).date);
+    el("fresh").textContent = marketLabel;
+    el("file-note").textContent =
+      "Fichier JSON avec les positions, le transfert et les taux datés.";
+    draw();
+  }
+  status("ready");
+}
+
+let requestedPortfolio =
+  new URLSearchParams(location.search).get("cas") === "entretien"
+    ? "interview"
+    : "core";
+function failed(error) {
+  el("error").hidden = false;
+  el("error").textContent =
+    "Impossible de charger le portefeuille. Réessayez depuis le tableau de bord.";
+  status("error");
+  console.error(error);
+}
+async function start() {
+  if (initializing) return;
+  initializing = true;
+  status("loading");
+  try {
+    if (!liveBook) {
+      const response = await fetch("./data/curves.json");
+      if (!response.ok) throw new Error("Observations indisponibles.");
+      const bundled = await response.json();
+      liveBook = mergeBook(bundled, bundled);
+    }
+    if (!initialized) {
+      bind();
+      new ResizeObserver(() => {
+        if (plottedCurves) chart(...plottedCurves);
+      }).observe(el("chart"));
+      initialized = true;
+    }
+    await selectPortfolio(requestedPortfolio);
+  } catch (error) {
+    failed(error);
+  } finally {
+    initializing = false;
+  }
+}
+document.addEventListener("desk:retry", start);
+document.addEventListener("desk:portfolio", (event) => {
+  if (!Object.hasOwn(presets, event.detail) && event.detail !== "interview")
+    return;
+  requestedPortfolio = event.detail;
+  if (initialized) selectPortfolio(requestedPortfolio).catch(failed);
+});
+document.addEventListener("desk:apply-transfer", (event) => {
+  if (!initialized || !book) return;
+  setTransferFields(state.positions, event.detail);
+  draw();
+});
 start();

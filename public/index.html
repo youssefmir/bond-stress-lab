@@ -1,425 +1,277 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#10151d" />
     <meta
       name="description"
-      content="Simulez le risque de taux d’un portefeuille obligataire avec les courbes de la BCE et un assistant de risque local."
+      content="Poste de gestion obligataire en français. Suivez les positions, mesurez le risque de taux et validez une réallocation sur les courbes de la BCE."
     />
-    <title>Bond Stress Lab · Analyse de portefeuille</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Cpath d='M4 22 11 15 18 17 28 7M4 26 11 20 18 22 28 13' fill='none' stroke='%2300cfba' stroke-width='2.2'/%3E%3C/svg%3E"
-    />
-    <link rel="stylesheet" href="./style.css" />
+    <title>Tableau de bord · Bond Stress Lab</title>
+    <link rel="icon" href="./desk-mark.svg" type="image/svg+xml" />
+    <script>
+      try {
+        if (localStorage.getItem("desk-theme") === "light")
+          document.documentElement.dataset.theme = "light";
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="./desk.css" />
+    <link rel="stylesheet" href="./desk-overview.css" />
+    <link rel="stylesheet" href="./desk-positions.css" />
+    <link rel="stylesheet" href="./desk-simulation.css" />
   </head>
   <body>
-    <header class="top">
-      <div class="shell nav">
-        <a class="brand" href="#analyse" aria-label="Bond Stress Lab, accueil"
-          ><span class="mark" aria-hidden="true"
-            ><svg
-              width="28"
-              height="28"
-              viewBox="0 0 32 32"
-              fill="none"
-              focusable="false"
-            >
-              <path
-                d="M4 22 11 15 18 17 28 7M4 26 11 20 18 22 28 13"
-                stroke="currentColor"
-                stroke-width="2.2"
-              /></svg></span
-          ><span>Bond Stress Lab</span></a
-        >
-        <nav aria-label="Navigation principale">
-          <a href="#analyse">Simulation</a><a href="#comparer">Comparer</a
-          ><a href="#assistant">Assistant</a><a href="#methode">Méthode</a>
-        </nav>
-        <a
-          class="repo"
-          href="https://github.com/youssefmir/bond-stress-lab"
-          target="_blank"
-          rel="noreferrer"
-          >GitHub <span aria-hidden="true">↗</span></a
-        >
-      </div>
-    </header>
-    <main class="shell" id="analyse">
-      <div class="intro">
-        <div>
-          <div class="eyebrow"><i></i> RISQUE DE TAUX</div>
-          <h1>Stress test obligataire</h1>
-          <p>
-            Comparez deux portefeuilles de même valeur face à un choc de taux.
-          </p>
-        </div>
-        <div class="data-ctrl">
-          <button id="refresh" class="outline" type="button">
-            <span aria-hidden="true">⟳</span> Actualiser les taux</button
-          ><small id="fresh" role="status">Lecture des observations BCE…</small>
-        </div>
-      </div>
-      <div id="error" role="alert" hidden></div>
-      <section class="overview" aria-label="Résultat du scénario">
-        <div class="result">
-          <div class="caption">
-            <span class="small-line"></span> IMPACT SUR LE PORTEFEUILLE A
-          </div>
-          <div id="headline" class="big-number">—</div>
-          <p class="impact-line">
-            <span id="pct" class="badge">—</span
-            ><span id="summary">de la valeur initiale</span>
-          </p>
-          <div class="mini">
-            <div>
-              <span>Valeur initiale</span><strong id="initial">—</strong>
-            </div>
-            <div><span>Après le choc</span><strong id="ending">—</strong></div>
-          </div>
-        </div>
-        <div class="chart-pane">
-          <div class="chart-heading">
-            <h2>Courbe des taux</h2>
-            <span>Taux zéro-coupon (%)</span>
-          </div>
-          <svg
-            id="chart"
-            role="img"
-            aria-label="Comparaison des taux avant et après le choc"
-            viewBox="0 0 530 138"
-            preserveAspectRatio="none"
-          ></svg>
-          <div class="legend">
-            <span><i class="base"></i> Référence</span
-            ><span><i class="shock"></i> Scénario</span>
-          </div>
-        </div>
-      </section>
-      <section class="panel scenario" aria-labelledby="scenario-title">
-        <div class="section-head">
-          <h2 id="scenario-title">Scénario</h2>
-          <div class="seg" role="group" aria-label="Type de scénario">
-            <button data-mode="parallel" aria-pressed="true">
-              Choc parallèle</button
-            ><button data-mode="history" aria-pressed="false">
-              Rejouer 2022</button
-            ><button data-mode="reverse" aria-pressed="false">
-              Seuil de perte
-            </button>
-          </div>
-        </div>
-        <div class="control-row" id="parallel-controls">
-          <div class="control-text">
-            <label for="shift">Déplacement de la courbe</label
-            ><small>100 points de base = 1 point de pourcentage.</small>
-          </div>
-          <div class="slider">
-            <input
-              id="shift"
-              type="range"
-              min="-200"
-              max="300"
-              step="1"
-              value="100"
-            />
-            <div><span>−200 pb</span><span>+300 pb</span></div>
-          </div>
-          <output id="shift-output" for="shift">+100 pb</output>
-        </div>
-        <div class="control-row" id="history-controls" hidden>
-          <div class="control-text">
-            <strong>Du 3 janvier au 30 décembre 2022</strong
-            ><small
-              >Les deux courbes valorisent les mêmes flux, à maturité
-              constante.</small
-            >
-          </div>
-          <span class="control-note">Deux observations BCE</span>
-        </div>
-        <div class="control-row" id="reverse-controls" hidden>
-          <div class="control-text">
-            <label for="target">Perte à atteindre</label
-            ><small
-              >Recherche la hausse uniforme qui déclencherait cette
-              perte.</small
-            >
-          </div>
-          <label class="target-input"
-            ><input
-              id="target"
-              type="number"
-              min="0"
-              max="1000000000"
-              step="0.01"
-              value="5000"
-              aria-label="Perte cible en euros"
-            />
-            €</label
-          ><output id="reverse-output" for="target"></output>
-        </div>
-      </section>
-      <section
-        class="panel comparison"
-        id="comparer"
-        aria-labelledby="compare-heading"
+    <a class="skip" href="#desk-main">Aller au contenu</a>
+    <div class="workspace" id="workspace">
+      <aside
+        class="rail"
+        id="desk-rail"
+        aria-label="Navigation de l’espace de travail"
       >
-        <div class="section-head">
-          <div>
-            <div class="eyebrow teal">ALLOCATION</div>
-            <h2 id="compare-heading">Comparaison à capital égal</h2>
-          </div>
-          <a class="case-link" href="?cas=entretien#comparer"
-            >Charger le cas d’entretien</a
+        <div class="rail-top">
+          <a
+            href="#tableau"
+            class="identity"
+            aria-label="Bond Stress Lab, tableau de bord"
           >
+            <span class="logomark" aria-hidden="true"
+              ><svg viewBox="0 0 32 32">
+                <path
+                  d="M3 22h5v-7h5V8h5m-5 16h5v-7h5v-7h5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.7"
+                  stroke-linecap="square"
+                  stroke-linejoin="miter"
+                /></svg
+            ></span>
+            <span class="rail-text product">Bond Stress Lab</span>
+          </a>
+          <button
+            class="icon-btn mobile-close"
+            type="button"
+            id="mobile-close"
+            aria-label="Fermer la navigation"
+            data-icon="close"
+          ></button>
         </div>
-        <p class="compare-intro">
-          Le portefeuille B réinvestit le produit d’une vente du portefeuille A.
-          Les deux allocations sont évaluées aux mêmes dates et avec le même
-          choc.
-        </p>
-        <div class="trade-controls">
-          <label>Vendre<select id="sell-bond"></select></label>
-          <label>Réinvestir dans<select id="buy-bond"></select></label>
-          <label
-            >Valeur transférée (€)<input
-              id="transfer-amount"
-              type="number"
-              min="0"
-              step="0.01"
-              value="10000"
-              required
-          /></label>
-          <label
-            >Seuil de perte (€)<input
-              id="compare-target"
-              type="number"
-              min="0"
-              max="1000000000"
-              step="0.01"
-              value="5000"
-              required
-          /></label>
-        </div>
-        <p id="compare-error" class="inline-error" role="status" hidden></p>
-        <div id="compare-result">
-          <div class="compare-grid">
-            <div class="trade-effect">
-              <span>Impact du transfert · B − A</span
-              ><strong id="trade-impact">—</strong>
-              <p id="trade-detail"></p>
-              <small id="trade-basis"></small>
-            </div>
-            <div class="table-scroll">
-              <table class="compare-table">
-                <caption class="sr">
-                  Comparaison des mesures du portefeuille initial et de sa
-                  variante
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Mesure</th>
-                    <th scope="col">A · Initial</th>
-                    <th scope="col">B · Variante</th>
-                  </tr>
-                </thead>
-                <tbody id="compare-table-body"></tbody>
-              </table>
-            </div>
-          </div>
-          <details class="trade-breakdown">
-            <summary>Voir les montants et l’impact par obligation</summary>
-            <div class="table-scroll">
-              <table>
-                <caption class="sr">
-                  Valeurs de marché avant le choc et variations pour chaque
-                  ligne
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Obligation</th>
-                    <th scope="col">Valeur A</th>
-                    <th scope="col">Valeur B</th>
-                    <th scope="col">Impact A</th>
-                    <th scope="col">Impact B</th>
-                  </tr>
-                </thead>
-                <tbody id="compare-lines"></tbody>
-              </table>
-            </div>
-          </details>
-        </div>
-        <div class="scenario-files">
-          <button type="button" id="save-scenario" class="outline">
-            Exporter le scénario</button
-          ><button type="button" id="load-scenario" class="outline">
-            Ouvrir un fichier</button
-          ><input
-            id="scenario-file"
-            type="file"
-            accept=".json,application/json"
-            hidden
-          /><small id="file-note" role="status"
-            >Fichier JSON avec les positions, le transfert et les taux
-            datés.</small
-          >
-        </div>
-      </section>
-      <div class="lower">
-        <section
-          class="panel positions"
-          id="portefeuille"
-          aria-labelledby="portfolio-title"
-        >
-          <div class="section-head">
-            <div>
-              <div class="eyebrow">ATTRIBUTION</div>
-              <h2 id="portfolio-title">Portefeuille A</h2>
-            </div>
-            <button id="edit" class="outline compact">Modifier</button>
-          </div>
-          <div class="table-scroll">
-            <table>
-              <caption class="sr">
-                Variation de valeur par obligation
-              </caption>
-              <thead>
-                <tr>
-                  <th>Titre fictif</th>
-                  <th>Nominal</th>
-                  <th>Impact</th>
-                </tr>
-              </thead>
-              <tbody id="positions"></tbody>
-            </table>
-          </div>
-          <div class="dv">
-            <span
-              >Sensibilité à +1 pb
-              <abbr
-                title="Perte de valeur pour une hausse uniforme des taux de 0,01 point de pourcentage"
-                >DV01</abbr
-              ></span
-            ><strong id="dv01">—</strong>
-          </div>
-        </section>
-        <section
-          class="panel analyst"
-          id="assistant"
-          aria-labelledby="assistant-title"
-        >
-          <div class="section-head">
-            <div>
-              <div class="eyebrow teal"><i></i> IA LOCALE</div>
-              <h2 id="assistant-title">Assistant de risque</h2>
-            </div>
-            <span class="analyst-icon" aria-hidden="true">✳</span>
-          </div>
-          <div id="reply" aria-live="polite">
-            <small id="reply-basis"></small>
-            <h3 id="reply-title">Lecture du scénario</h3>
-            <p id="reply-text"></p>
-            <small id="reply-source"></small>
-          </div>
-          <div class="prompts">
-            <button
-              data-ask="Quelle position explique le plus la variation du portefeuille ?"
+        <div class="rail-content">
+          <div class="rail-caption rail-text">Espace de travail</div>
+          <nav class="rail-nav" aria-label="Modules">
+            <a href="#tableau" data-module="tableau" title="Tableau de bord"
+              ><span data-icon="dashboard"></span
+              ><span class="rail-text">Tableau de bord</span></a
             >
-              Principal contributeur</button
-            ><button data-ask="Et si les taux montent de 75 pb ?">
-              Simuler +75 pb</button
-            ><button data-ask="Que change le transfert ?">
-              Comparer A et B</button
-            ><button data-ask="D’où viennent les données de taux ?">
-              Source des taux
-            </button>
-          </div>
-          <form id="ask">
-            <label for="question" class="sr">Votre question sur le risque</label
-            ><input
-              id="question"
-              placeholder="Quel choc ferait perdre 5 000 € ?"
-              maxlength="320"
-              required
-              autocomplete="off"
-            /><button type="submit">Analyser</button>
-          </form>
-        </section>
-      </div>
-      <section class="panel method" id="methode">
-        <details id="details">
-          <summary>
-            Méthode et données <span>Consulter les hypothèses</span>
-          </summary>
-          <div class="methods">
-            <div>
-              <h3>Valorisation</h3>
-              <p>
-                Chaque obligation fictive verse un coupon annuel fixe et
-                rembourse son nominal à l’échéance. Chaque flux est actualisé au
-                taux zéro-coupon BCE de son année, en capitalisation continue.
-                Les taux manquants entre deux échéances sont interpolés
-                linéairement.
-              </p>
-            </div>
-            <div>
-              <h3>Lecture du risque</h3>
-              <p>
-                Les variations sont instantanées. Le rejeu de 2022 conserve les
-                mêmes flux aux deux dates. Il exclut les coupons encaissés entre
-                les dates, le risque de crédit, la liquidité et les frais. Le
-                seuil de perte recherche un choc de 0 à +1 000 pb.
-              </p>
-            </div>
-            <div>
-              <h3>Assistant local</h3>
-              <p>
-                Un classifieur entraîné sur des exemples de questions françaises
-                identifie le sujet. La réponse utilise les chiffres du scénario
-                affiché. Une commande comme « Simule +75 pb » lance un nouveau
-                calcul. Les questions et les montants du portefeuille restent
-                dans le navigateur.
-              </p>
-            </div>
-            <div>
-              <h3>Observations de la BCE</h3>
-              <p>
-                Courbe souveraine AAA en euros, échéances de 1 à 10 ans. Le
-                bouton d’actualisation cherche la dernière date commune aux six
-                échéances.
-              </p>
-              <div class="sources" id="sources"></div>
-            </div>
-          </div>
-        </details>
-      </section>
-    </main>
-    <footer class="shell">
-      <span>Bond Stress Lab</span
-      ><span>Projet indépendant · Portefeuille fictif · EUR</span>
-    </footer>
-    <dialog id="editor">
-      <form id="edit-form">
-        <div class="section-head">
-          <h2>Modifier le portefeuille</h2>
-          <button type="button" id="close" aria-label="Fermer" class="quiet">
-            ×
+            <a href="#positions" data-module="positions" title="Positions"
+              ><span data-icon="layers"></span
+              ><span class="rail-text">Positions</span></a
+            >
+            <a href="#simulation" data-module="simulation" title="Simulation"
+              ><span data-icon="wave"></span
+              ><span class="rail-text">Simulation</span></a
+            >
+            <a href="#validation" data-module="validation" title="Validation"
+              ><span data-icon="checklist"></span
+              ><span class="rail-text">Validation</span></a
+            >
+          </nav>
+        </div>
+        <div class="rail-bottom">
+          <a
+            class="rail-utility"
+            href="https://github.com/youssefmir/bond-stress-lab"
+            target="_blank"
+            rel="noreferrer"
+            title="Dépôt GitHub"
+            ><span data-icon="code"></span
+            ><span class="rail-text">Dépôt GitHub</span
+            ><span data-icon="external" class="rail-text exit-icon"></span
+          ></a>
+          <button class="rail-utility" id="theme-toggle" type="button">
+            <span id="theme-icon" data-icon="sun"></span
+            ><span class="rail-text" id="theme-label">Thème clair</span>
+          </button>
+          <button
+            class="rail-utility collapse-control"
+            id="fold"
+            type="button"
+            aria-controls="desk-rail"
+            aria-expanded="true"
+            title="Replier la barre latérale"
+          >
+            <span data-icon="fold"></span
+            ><span class="rail-text">Replier la barre</span>
           </button>
         </div>
-        <p>
-          Modifiez le nominal de chaque obligation. Les coupons et les échéances
-          restent fixes.
-        </p>
-        <div id="edit-fields"></div>
-        <div class="dialog-actions">
-          <button class="outline" type="button" id="reset">
-            Rétablir les montants de départ</button
-          ><button type="submit" class="primary">Appliquer</button>
-        </div>
-      </form>
+      </aside>
+      <button
+        class="shade"
+        id="shade"
+        type="button"
+        aria-label="Fermer la navigation"
+        hidden
+      ></button>
+      <div class="desk-body">
+        <header class="commandbar">
+          <button
+            class="icon-btn mobile-menu"
+            id="mobile-menu"
+            type="button"
+            aria-label="Ouvrir la navigation"
+            aria-controls="desk-rail"
+            aria-expanded="false"
+            data-icon="menu"
+          ></button>
+          <button class="search-trigger" id="search-open" type="button">
+            <span data-icon="search"></span
+            ><span>Rechercher dans le poste…</span
+            ><kbd id="shortcut">Ctrl K</kbd>
+          </button>
+          <div class="command-right">
+            <label class="portfolio-picker"
+              ><span data-icon="briefcase"></span
+              ><span class="sr-only">Portefeuille actif</span
+              ><select id="portfolio-select" disabled>
+                <option value="core">Allocation centrale</option>
+                <option value="defensive">Allocation défensive</option>
+                <option value="interview">Cas d’entretien</option>
+                <option value="imported" hidden>Dossier importé</option></select
+              ><span data-icon="chevron" class="select-chevron"></span
+            ></label>
+            <div class="toolbar-wrap">
+              <button
+                class="icon-btn notification-trigger"
+                id="notifications-open"
+                type="button"
+                aria-label="Notifications"
+                aria-controls="notifications"
+                aria-expanded="false"
+                data-icon="bell"
+              >
+                <i id="notice-dot" hidden></i>
+              </button>
+              <section
+                class="popover"
+                id="notifications"
+                aria-label="Notifications du portefeuille"
+                hidden
+              >
+                <h2>Notifications</h2>
+                <div id="notice-items"></div>
+              </section>
+            </div>
+            <div class="toolbar-wrap">
+              <button
+                id="profile-open"
+                class="profile-button"
+                type="button"
+                aria-label="Profil de démonstration"
+                aria-controls="profile"
+                aria-expanded="false"
+              >
+                AD
+              </button>
+              <section
+                class="popover"
+                id="profile"
+                aria-label="Profil actif"
+                hidden
+              >
+                <h2>Analyste démo</h2>
+                <dl>
+                  <div>
+                    <dt>Espace</dt>
+                    <dd>Portefeuille fictif</dd>
+                  </div>
+                  <div>
+                    <dt>Devise</dt>
+                    <dd>EUR</dd>
+                  </div>
+                  <div>
+                    <dt>Langue</dt>
+                    <dd>Français</dd>
+                  </div>
+                </dl>
+                <button class="line-button" id="profile-theme" type="button">
+                  Changer de thème
+                </button>
+              </section>
+            </div>
+          </div>
+        </header>
+        <main id="desk-main" tabindex="-1">
+          <header class="view-head">
+            <div>
+              <div class="desk-path">
+                <span>Gestion obligataire</span><span aria-hidden="true">/</span
+                ><span id="path-module">Portefeuilles</span>
+              </div>
+              <h1 id="page-title">Tableau de bord</h1>
+            </div>
+            <div class="head-actions">
+              <div class="valuation-date">
+                <span>Date de valorisation</span><time id="desk-date">—</time>
+              </div>
+              <a class="action-primary" id="head-action" href="#simulation"
+                ><span data-icon="wave"></span><span>Simuler un choc</span></a
+              >
+            </div>
+          </header>
+          <p id="shell-error" class="shell-error" role="alert" hidden>
+            Les données du portefeuille sont indisponibles.
+            <button type="button" id="retry-load">Réessayer</button>
+          </p>
+          <section id="view-tableau" aria-label="Tableau de bord"></section>
+          <section
+            id="view-positions"
+            aria-label="Inventaire des positions"
+            hidden
+          ></section>
+          <section
+            id="view-detail"
+            aria-label="Détail de la position"
+            hidden
+          ></section>
+          <section
+            id="view-simulation"
+            aria-label="Simulation de risque"
+            hidden
+          ></section>
+          <section
+            id="view-validation"
+            aria-label="Validation d’une réallocation"
+            hidden
+          ></section>
+          <footer class="desk-footer">
+            <span
+              ><i class="source-dot"></i> Source des taux · Banque centrale
+              européenne</span
+            ><span>Portefeuilles fictifs <b>·</b> EUR</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+    <dialog id="desk-search" aria-labelledby="search-title">
+      <h2 id="search-title" class="sr-only">Recherche globale</h2>
+      <div class="search-entry">
+        <span data-icon="search"></span
+        ><input
+          id="search-input"
+          type="search"
+          placeholder="Rechercher un module ou une position…"
+          aria-label="Rechercher un module ou une position"
+          autocomplete="off"
+        /><button
+          id="search-close"
+          class="icon-btn"
+          type="button"
+          aria-label="Fermer la recherche"
+          data-icon="close"
+        ></button>
+      </div>
+      <div id="search-results"></div>
     </dialog>
-    <script type="module" src="./app.mjs"></script>
+    <script type="module" src="./desk.mjs"></script>
   </body>
 </html>

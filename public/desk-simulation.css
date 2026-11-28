@@ -1,0 +1,560 @@
+/* Shared controls on the simulation desk and its allocation ticket. */
+:is(#view-simulation, .allocation-workbench) {
+  min-inline-size: 0;
+  color: var(--text);
+  font: 400 14px/1.45 var(--sans);
+}
+:is(#view-simulation, .allocation-workbench) :is(h2, h3, p) {
+  margin: 0;
+}
+:is(#view-simulation, .allocation-workbench) h2 {
+  font: 620 15px/1.25 var(--sans);
+  letter-spacing: -0.015em;
+}
+:is(#view-simulation, .allocation-workbench) h3 {
+  font: 600 14px/1.35 var(--sans);
+}
+:is(#view-simulation, .allocation-workbench)
+  :is(small, .sim-label, .allocation-kind) {
+  color: var(--muted);
+  font-size: 12px;
+}
+:is(#view-simulation, .allocation-workbench)
+  :is(button, select, input, .case-link) {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel-alt);
+  color: var(--text);
+  padding: 6px 10px;
+  font: 500 13px/1.3 var(--sans);
+}
+:is(#view-simulation, .allocation-workbench)
+  :is(button, select, .case-link, summary) {
+  cursor: pointer;
+}
+:is(#view-simulation, .allocation-workbench) :is(button, .case-link):hover {
+  border-color: var(--accent);
+}
+:is(#view-simulation, .allocation-workbench)
+  :is(button, select, input):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+:is(#view-simulation, .allocation-workbench)
+  :is(a, input, button, summary, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:is(#view-simulation, .allocation-workbench)
+  :is(.primary, #ask button, #allocation-submit) {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+:is(#view-simulation, .allocation-workbench) [hidden] {
+  display: none !important;
+}
+:is(#view-simulation, .allocation-workbench) table {
+  width: 100%;
+  border-collapse: collapse;
+}
+:is(#view-simulation, .allocation-workbench) :is(td, th) {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px;
+  text-align: right;
+}
+:is(#view-simulation, .allocation-workbench) :is(td, th):first-child {
+  text-align: left;
+}
+:is(#view-simulation, .allocation-workbench) thead {
+  background: var(--panel-alt);
+  color: var(--muted);
+}
+:is(#view-simulation, .allocation-workbench) th {
+  font-size: 12px;
+  font-weight: 500;
+}
+:is(#view-simulation, .allocation-workbench) td {
+  font: 400 12px/1.35 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#view-simulation .sr {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#view-simulation .sim-content {
+  display: grid;
+  gap: 14px;
+}
+#view-simulation :is(.panel, .overview) {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 4px;
+}
+#view-simulation
+  :is(
+    .section-head,
+    .chart-heading,
+    .intro,
+    .dialog-actions,
+    .dv,
+    .impact-line,
+    .scenario-files,
+    .mini
+  ) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#view-simulation .intro {
+  flex-wrap: wrap;
+}
+#view-simulation .intro h2 {
+  margin-bottom: 4px;
+  font-size: 18px;
+}
+#view-simulation :is(.intro p, .compare-intro, .impact-line, .method p) {
+  color: var(--muted);
+}
+#view-simulation .data-ctrl {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+#view-simulation .overview {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+}
+#view-simulation :is(.result, .chart-pane, .panel) {
+  padding: 15px 18px;
+}
+#view-simulation .chart-pane {
+  border-left: 1px solid var(--line);
+}
+#view-simulation :is(.caption, .mini span, .chart-heading span, .legend) {
+  font-size: 12px;
+  color: var(--muted);
+}
+#view-simulation .big-number {
+  margin: 12px 0 4px;
+  font: 500 clamp(26px, 3vw, 40px) / 1.1 var(--mono);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+#view-simulation .impact-line {
+  justify-content: start;
+  font-size: 12px;
+}
+#view-simulation .badge {
+  font-family: var(--mono);
+  font-weight: 650;
+}
+#view-simulation :is(.loss, .badge[data-sign="negative"]) {
+  color: var(--negative);
+}
+#view-simulation :is(.profit, .badge[data-sign="positive"]) {
+  color: var(--positive);
+}
+#view-simulation .mini {
+  justify-content: start;
+  gap: 26px;
+  margin-top: 16px;
+}
+#view-simulation .mini div {
+  display: grid;
+  gap: 2px;
+}
+#view-simulation .mini strong {
+  font: 500 16px var(--mono);
+}
+#view-simulation .chart-pane svg {
+  display: block;
+  width: 100%;
+  height: 140px;
+  margin-top: 6px;
+  overflow: visible;
+}
+#view-simulation .legend {
+  display: flex;
+  justify-content: end;
+  gap: 12px;
+}
+#view-simulation .legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#view-simulation .legend i {
+  width: 17px;
+  border-top: 2px solid var(--accent);
+}
+#view-simulation .legend i.base {
+  border-top: 2px dashed var(--muted);
+}
+#view-simulation .seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+#view-simulation .seg button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#view-simulation .control-row {
+  margin-top: 13px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#view-simulation .control-text {
+  display: grid;
+}
+#view-simulation .slider {
+  flex: 1;
+  max-width: 48%;
+  margin-left: auto;
+}
+#view-simulation .slider input {
+  display: block;
+  width: 100%;
+  border: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  min-height: 20px;
+}
+#view-simulation .slider div {
+  display: flex;
+  justify-content: space-between;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+#view-simulation :is(.control-row output, .control-note) {
+  color: var(--accent);
+  font: 550 13px var(--mono);
+}
+#view-simulation :is(.target-input, .control-note) {
+  margin-left: auto;
+}
+#view-simulation .target-input input {
+  width: 8em;
+}
+#view-simulation .case-link {
+  color: var(--accent);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+#view-simulation .compare-intro {
+  margin: 9px 0 15px;
+  max-width: 85ch;
+  font-size: 13px;
+}
+#view-simulation .trade-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+#view-simulation .trade-controls label {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#view-simulation .trade-controls :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+#view-simulation .compare-grid {
+  margin: 15px 0 7px;
+  display: grid;
+  grid-template-columns: 0.75fr 1.25fr;
+  gap: 16px;
+}
+#view-simulation .trade-effect {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  padding: 12px 15px;
+  border-left: 2px solid var(--accent);
+  background: var(--panel-alt);
+}
+#view-simulation .trade-effect span {
+  color: var(--muted);
+  font-size: 12px;
+}
+#view-simulation .trade-effect strong {
+  font: 500 clamp(22px, 2.8vw, 34px) / 1.15 var(--mono);
+  letter-spacing: -0.05em;
+}
+#view-simulation .trade-effect p {
+  font-size: 13px;
+}
+#view-simulation .table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+#view-simulation :is(.trade-breakdown, .scenario-files) {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+#view-simulation summary {
+  font-size: 13px;
+  color: var(--text);
+  padding-block: 8px;
+}
+#view-simulation .trade-breakdown table {
+  min-width: 540px;
+}
+#view-simulation .scenario-files {
+  flex-wrap: wrap;
+  justify-content: start;
+  padding-top: 10px;
+}
+#view-simulation .lower {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+#view-simulation .positions table {
+  margin: 12px 0;
+}
+#view-simulation .bond-name {
+  display: block;
+  color: var(--text);
+  font: 500 13px var(--sans);
+  white-space: normal;
+}
+#view-simulation .dv strong {
+  font: 550 14px var(--mono);
+}
+#view-simulation #reply {
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+  margin: 14px 0;
+}
+#view-simulation #reply h3 {
+  margin: 4px 0;
+}
+#view-simulation #reply p {
+  font-size: 13px;
+}
+#view-simulation .prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#view-simulation .prompts button {
+  font-size: 12px;
+  min-height: 28px;
+}
+#view-simulation #ask {
+  display: flex;
+  gap: 5px;
+  margin-top: 10px;
+}
+#view-simulation #ask input {
+  flex: 1;
+  min-width: 0;
+}
+#view-simulation .method {
+  padding-block: 4px;
+}
+#view-simulation .method summary span {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--muted);
+}
+#view-simulation .methods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 12px 0;
+}
+#view-simulation .methods p {
+  font-size: 13px;
+  margin: 4px 0;
+}
+#view-simulation .sources a {
+  color: var(--accent);
+  margin-right: 8px;
+  font-size: 12px;
+}
+#view-simulation dialog {
+  width: min(480px, 92vw);
+  max-height: 85vh;
+  padding: 20px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+#view-simulation dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+#view-simulation dialog p {
+  color: var(--muted);
+  margin-block: 10px;
+}
+#view-simulation .field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-block: 8px;
+}
+#view-simulation .field input {
+  width: 115px;
+}
+#view-simulation .dialog-actions {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+#view-simulation :is(#error, .inline-error),
+.allocation-workbench #allocation-error {
+  color: var(--negative);
+  margin: 12px 0;
+}
+.allocation-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.75fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 14px;
+}
+.allocation-grid section {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 4px;
+  min-width: 0;
+  padding: 16px 18px;
+}
+.allocation-grid header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.allocation-workbench form {
+  display: grid;
+  gap: 5px;
+}
+.allocation-workbench form label {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 8px;
+}
+.allocation-workbench :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.allocation-notice,
+.allocation-workbench #allocation-basis {
+  font-size: 13px;
+  color: var(--muted);
+}
+.allocation-notice {
+  margin: 12px 0;
+}
+.allocation-workbench #allocation-impact {
+  overflow-x: auto;
+}
+.allocation-callout {
+  display: grid;
+  margin: 16px 0;
+  padding: 12px;
+  gap: 4px;
+  background: var(--panel-alt);
+  border-left: 2px solid var(--accent);
+}
+.allocation-callout span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.allocation-callout strong {
+  font: 550 clamp(21px, 2.3vw, 30px) / 1.2 var(--mono);
+}
+.allocation-workbench .allocation-up {
+  color: var(--positive);
+}
+.allocation-workbench .allocation-down {
+  color: var(--negative);
+}
+.allocation-workbench #allocation-done {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 11px;
+  font-size: 13px;
+}
+.allocation-workbench #allocation-done p {
+  margin: 4px 0;
+}
+.allocation-workbench #allocation-done a {
+  color: var(--accent);
+}
+@media (max-width: 930px) {
+  #view-simulation .trade-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #view-simulation .lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 730px) {
+  #view-simulation :is(.overview, .compare-grid, .methods),
+  .allocation-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #view-simulation .chart-pane {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  #view-simulation :is(.result, .chart-pane, .panel),
+  .allocation-grid section {
+    padding: 12px;
+  }
+  #view-simulation .section-head {
+    flex-wrap: wrap;
+  }
+  #view-simulation .data-ctrl {
+    justify-items: start;
+  }
+  #view-simulation .control-row {
+    flex-wrap: wrap;
+  }
+  #view-simulation .control-text {
+    width: 100%;
+  }
+  #view-simulation .slider {
+    max-width: none;
+    margin-left: 0;
+  }
+  #view-simulation .target-input {
+    margin-left: 0;
+  }
+  #view-simulation .mini {
+    gap: 12px;
+  }
+  #view-simulation .seg button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  #view-simulation .method summary span {
+    display: none;
+  }
+}
