@@ -84,3 +84,37 @@ test("discussion, dates, negation and unsupported commands do not change state",
   ])
     assert.equal(parse(prompt), null, String(prompt));
 });
+
+test("fractional French percentage points run the requested shock, including with an outcome question", () => {
+  for (const [prompt, shiftBp] of [
+    ["Si les taux remontent d’un demi-point, je perds combien ?", 50],
+    ["Si les taux baissent d’un demi-point, je gagne combien ?", -50],
+    ["Combien je perds si les taux montent d’un quart de point ?", 25],
+    ["Et si le taux redescend de trois quarts de point ?", -75],
+    ["Simule une hausse de 0,5 point de pourcentage.", 50],
+    ["Simule une baisse d’un point de base.", -1],
+    ["Si les taux remontent de 50 points de base ?", 50],
+  ])
+    assert.deepEqual(parse(prompt), { mode: "parallel", shiftBp }, prompt);
+  assert.ok(parse("Si les taux remontent d’un demi-point de base ?").error);
+});
+
+test("unknown hypothetical rate changes ask for clarification without a portfolio result", () => {
+  for (const prompt of [
+    "Si la courbe se déforme, je perds combien ?",
+    "Combien je perds si les taux remontent légèrement ?",
+    "Si les taux ne baissent que d’un poil ?",
+    "Et si les taux montent de 25 pb puis de 50 pb ?",
+    "Que se passerait-il en cas de hausse des taux ?",
+    "Et si le taux passe à 4 % ?",
+    "Les taux passent de 3 à 4 % ?",
+    "En cas de forte remontée des taux ?",
+    "Les taux remontent d’un demi pour cent : je perds combien ?",
+    "Une baisse d’un demi pour cent ?",
+  ]) {
+    const result = parse(prompt);
+    assert.ok(result?.error, prompt);
+    assert.equal(result.mode, undefined);
+    assert.doesNotMatch(result.error, /€/);
+  }
+});

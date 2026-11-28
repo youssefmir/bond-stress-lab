@@ -1,5 +1,16 @@
 import { calculateRisk } from "./risk.mjs";
-import { solveLossTarget } from "./reverse.mjs";
+import {
+  scenarioCurves,
+  exportScenario,
+  importScenario,
+  MAX_SCENARIO_BYTES,
+} from "./scenario-file.mjs";
+import {
+  readTransfer,
+  setTransferFields,
+  updateComparison,
+  bindTransferFields,
+} from "./comparison-view.mjs";
 import { answerQuestion } from "./assistant.mjs";
 import { parseScenarioRequest } from "./commands.mjs";
 import { mergeBook } from "./market.mjs";
@@ -36,7 +47,11 @@ const date = (day) =>
     year: "numeric",
     timeZone: "UTC",
   });
-let book, context;
+const initialTransfer = { fromIndex: 2, toIndex: 0, amount: 10000 };
+let book, liveBook, context, plottedCurves;
+let startingPositions = initialPositions;
+let dataRevision = 0;
+let marketLabel = "";
 
 function chart(tenors, base, shock) {
   const svg = el("chart");
@@ -126,6 +141,8 @@ function chart(tenors, base, shock) {
 
 function showAnswer() {
   const answer = answerQuestion(state.question, context);
+  el("reply-basis").textContent =
+    context.scenarioLabel + " · référence du " + context.curveDate;
   el("reply-title").textContent = answer.title;
   el("reply-text").textContent = answer.text;
   el("reply-source").textContent = answer.source || "";
@@ -140,22 +157,14 @@ function sourceLink(text, url) {
 }
 function draw() {
   const history = state.mode === "history";
-  const base = history
-    ? book.snapshots.find((item) => item.date === "2022-01-03")
-    : book.snapshots.at(-1);
-  const historicalEnd = book.snapshots.find(
-    (item) => item.date === "2022-12-30",
-  );
-  let shockBp = state.shift,
-    reverse = null;
-  if (state.mode === "reverse") {
-    reverse = solveLossTarget(
-      state.positions,
-      book.tenors,
-      base.rates,
-      state.target,
-    );
-    shockBp = reverse.shiftBp;
+  const {
+    base,
+    historicalEnd,
+    shockedRates: after,
+    shockBp,
+    reverse,
+  } = scenarioCurves({ ...state, book });
+  if (reverse) {
     el("reverse-output").textContent = reverse.reachable
       ? signed(shockBp, 2) + " pb"
       : "Hors plage (max. +1 000 pb)";
@@ -163,13 +172,26 @@ function draw() {
   const scenarioLabel = history
     ? "Rejeu du " + date(historicalEnd.date)
     : reverse
-      ? "Seuil de perte · " + euro(state.target)
+      ? "Seuil de " +
+        euro(state.target, 2) +
+        " · choc " +
+        signed(shockBp, 2) +
+        " pb"
       : "Choc parallèle · " + signed(shockBp) + " pb";
-  const after = history
-    ? historicalEnd.rates
-    : base.rates.map((rate) => rate + shockBp / 100);
+  const comparison = updateComparison(
+    {
+      positions: state.positions,
+      tenors: book.tenors,
+      baseRates: base.rates,
+      shockedRates: after,
+      targetLoss: state.target,
+    },
+    scenarioLabel + " · BCE du " + date(base.date),
+  );
   context = {
-    ...calculateRisk(state.positions, book.tenors, base.rates, after),
+    ...(comparison?.before ??
+      calculateRisk(state.positions, book.tenors, base.rates, after)),
+    comparison,
     baseLabel: "BCE du " + date(base.date),
     scenarioLabel,
     curveSource: "Banque centrale européenne",
@@ -195,7 +217,8 @@ function draw() {
     el(key + "-controls").hidden = key !== state.mode;
   for (const btn of document.querySelectorAll("[data-mode]"))
     btn.setAttribute("aria-pressed", btn.dataset.mode === state.mode);
-  chart(book.tenors, base.rates, after);
+  plottedCurves = [book.tenors, base.rates, after];
+  chart(...plottedCurves);
   const tbody = el("positions");
   tbody.replaceChildren();
   for (const row of context.rows) {
@@ -222,7 +245,67 @@ function draw() {
     );
   showAnswer();
 }
+function restoreScenario(saved, label) {
+  book = saved.book;
+  state.positions = saved.positions;
+  startingPositions = saved.positions.map((row) => ({ ...row }));
+  state.mode = saved.mode;
+  state.shift = saved.shift;
+  state.target = saved.target;
+  state.question = saved.transfer
+    ? "Que change le transfert ?"
+    : "Quel est le bilan du stress test ?";
+  setTransferFields(state.positions, saved.transfer);
+  el("shift").value = state.shift;
+  el("target").value = state.target;
+  el("compare-target").value = state.target;
+  el("question").value = "";
+  marketLabel = label + " · taux figés du " + date(book.snapshots.at(-1).date);
+  el("fresh").textContent = marketLabel;
+  draw();
+}
+
 function bind() {
+  bindTransferFields(draw);
+  el("save-scenario").onclick = () => {
+    try {
+      const json = exportScenario({ ...state, book, transfer: readTransfer() });
+      const url = URL.createObjectURL(
+        new Blob([json], { type: "application/json" }),
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "bond-stress-" + book.snapshots.at(-1).date + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      el("file-note").textContent =
+        "Exporté avec les courbes, les positions et les résultats A/B.";
+    } catch (error) {
+      el("file-note").textContent = error.message;
+    }
+  };
+  el("load-scenario").onclick = () => el("scenario-file").click();
+  el("scenario-file").onchange = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const revision = ++dataRevision;
+    el("refresh").disabled = false;
+    el("fresh").textContent = marketLabel;
+    try {
+      if (file.size > MAX_SCENARIO_BYTES)
+        throw new Error("Ce fichier dépasse la limite de 128 Kio.");
+      const saved = importScenario(await file.text());
+      if (revision !== dataRevision) return;
+      restoreScenario(saved, "Dossier ouvert");
+      el("file-note").textContent =
+        "Fichier vérifié : les montants ont été recalculés.";
+    } catch (error) {
+      if (revision === dataRevision)
+        el("file-note").textContent = "Ouverture impossible. " + error.message;
+    } finally {
+      event.target.value = "";
+    }
+  };
   for (const btn of document.querySelectorAll("[data-mode]"))
     btn.onclick = () => {
       state.mode = btn.dataset.mode;
@@ -237,22 +320,37 @@ function bind() {
     state.shift = Number(event.target.value);
     draw();
   };
-  el("target").oninput = (event) => {
-    const input = event.target;
-    if (!input.value || !input.checkValidity()) {
-      el("reverse-output").textContent = "Saisir une perte valide";
-      return;
-    }
-    state.target = input.valueAsNumber;
-    draw();
-  };
-  el("target").onblur = (event) => {
-    event.target.value = state.target;
-    draw();
-  };
+  for (const id of ["target", "compare-target"]) {
+    const input = el(id),
+      other = el(id === "target" ? "compare-target" : "target");
+    input.oninput = () => {
+      if (!input.value || !input.checkValidity()) {
+        el("save-scenario").disabled = true;
+        if (id === "target")
+          el("reverse-output").textContent = "Saisir une perte valide";
+        else {
+          el("compare-result").hidden = true;
+          el("compare-error").textContent =
+            "Saisissez un seuil de perte valide.";
+          el("compare-error").hidden = false;
+        }
+        return;
+      }
+      state.target = input.valueAsNumber;
+      other.value = state.target;
+      draw();
+    };
+    input.onblur = () => {
+      input.value = state.target;
+      other.value = state.target;
+      draw();
+    };
+  }
   const ask = (question) => {
     const command = parseScenarioRequest(question);
     if (command?.error) {
+      el("reply-basis").textContent =
+        "Demande à préciser · aucun nouveau calcul";
       el("reply-title").textContent = "Préciser le scénario";
       el("reply-text").textContent = command.error;
       el("reply-source").textContent = "Scénario affiché conservé";
@@ -266,11 +364,12 @@ function bind() {
       } else if (command.mode === "reverse") {
         state.target = command.target;
         el("target").value = state.target;
+        el("compare-target").value = state.target;
       }
       state.question =
         command.mode === "reverse"
           ? "Explique le stress test inversé"
-          : "Quelle position explique le plus la variation du portefeuille ?";
+          : "Quel est le bilan du stress test ?";
       draw();
       return;
     }
@@ -299,7 +398,7 @@ function bind() {
         name: "bond" + i,
         min: "0",
         max: "1000000000",
-        step: "1",
+        step: "any",
         required: true,
         value: String(row.nominal),
       });
@@ -311,7 +410,7 @@ function bind() {
   el("close").onclick = () => el("editor").close();
   el("reset").onclick = () => {
     [...el("edit-fields").querySelectorAll("input")].forEach(
-      (input, i) => (input.value = initialPositions[i].nominal),
+      (input, i) => (input.value = startingPositions[i].nominal),
     );
   };
   el("edit-form").onsubmit = (event) => {
@@ -328,6 +427,8 @@ function bind() {
     .addEventListener("click", () => (el("details").open = true));
   el("refresh").onclick = async () => {
     const button = el("refresh");
+    const revision = ++dataRevision;
+    const previousLabel = marketLabel;
     button.disabled = true;
     el("fresh").textContent = "Interrogation de la BCE…";
     try {
@@ -335,16 +436,19 @@ function bind() {
         signal: AbortSignal.timeout(18000),
       });
       if (!response.ok) throw new Error("Source indisponible");
-      book = mergeBook(book, await response.json());
+      const incoming = await response.json();
+      if (revision !== dataRevision) return;
+      liveBook = mergeBook(liveBook, incoming);
+      book = liveBook;
       draw();
-      el("fresh").textContent =
-        "BCE vérifiée · " + date(book.snapshots.at(-1).date);
+      marketLabel = "BCE vérifiée · " + date(book.snapshots.at(-1).date);
+      el("fresh").textContent = marketLabel;
     } catch {
-      el("fresh").textContent =
-        "Actualisation indisponible · observation conservée du " +
-        date(book.snapshots.at(-1).date);
+      if (revision === dataRevision)
+        el("fresh").textContent =
+          "Actualisation indisponible · " + previousLabel;
     } finally {
-      button.disabled = false;
+      if (revision === dataRevision) button.disabled = false;
     }
   };
 }
@@ -354,12 +458,23 @@ async function start() {
     const response = await fetch("./data/curves.json");
     if (!response.ok) throw new Error("Observation indisponible");
     const bundled = await response.json();
-    book = mergeBook(bundled, bundled);
-    el("fresh").textContent =
+    liveBook = mergeBook(bundled, bundled);
+    book = liveBook;
+    setTransferFields(state.positions, initialTransfer);
+    marketLabel =
       "Dernier relevé intégré · " + date(book.snapshots.at(-1).date);
+    el("fresh").textContent = marketLabel;
+    if (new URLSearchParams(location.search).get("cas") === "entretien") {
+      const demo = await fetch("./data/cas-entretien.json");
+      if (!demo.ok) throw new Error("Cas d’entretien indisponible.");
+      restoreScenario(importScenario(await demo.text()), "Cas d’entretien");
+      el("file-note").textContent =
+        "Exemple daté chargé. Chaque montant a été recalculé.";
+    } else draw();
     bind();
-    draw();
-    new ResizeObserver(() => draw()).observe(el("chart"));
+    new ResizeObserver(() => {
+      if (plottedCurves) chart(...plottedCurves);
+    }).observe(el("chart"));
   } catch (error) {
     el("error").hidden = false;
     el("error").textContent =

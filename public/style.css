@@ -789,3 +789,175 @@ dialog p {
     scroll-behavior: auto;
   }
 }
+
+.comparison {
+  margin-top: 16px;
+  padding: 23px;
+}
+.case-link {
+  font-size: 14px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.compare-intro {
+  color: var(--fog);
+  font-size: 15px;
+  max-width: 84ch;
+  margin: 5px 0 17px;
+}
+.trade-controls {
+  display: grid;
+  grid-template-columns: 1.1fr 1.1fr 1fr 1fr;
+  gap: 12px;
+}
+.trade-controls label {
+  display: grid;
+  gap: 5px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 590;
+}
+.trade-controls select,
+.trade-controls input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #bacbc2;
+  border-radius: 6px;
+  background: white;
+  padding: 7px 9px;
+  font: 400 15px/1.4 var(--sans);
+  color: var(--ink);
+}
+.trade-controls select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3 5 4 4 4-4' fill='none' stroke='%23245248' stroke-width='1.8'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  padding-right: 28px;
+}
+.trade-controls input:invalid {
+  border-color: #a14e40;
+}
+.compare-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+  gap: 20px;
+  align-items: stretch;
+  margin: 19px 0 12px;
+}
+.trade-effect {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 18px 20px;
+  background: #edf4ed;
+  border-radius: 8px;
+  color: var(--dark);
+}
+.trade-effect strong {
+  font-size: clamp(29px, 3.4vw, 42px);
+  font-weight: 580;
+  line-height: 1.2;
+  letter-spacing: -0.052em;
+  font-variant-numeric: tabular-nums;
+  margin: 3px 0;
+}
+.trade-effect span {
+  font-size: 14px;
+  font-weight: 620;
+}
+.trade-effect p {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+.trade-effect small,
+#reply-basis {
+  font-size: 13px;
+  color: var(--teal);
+}
+.compare-table {
+  margin: 0;
+}
+.compare-table tbody th,
+.trade-breakdown tbody th {
+  font: 500 14px/1.4 var(--sans);
+  color: var(--ink);
+}
+.compare-table td {
+  font-size: 14px;
+}
+.trade-breakdown {
+  border-top: 1px solid var(--line);
+  padding: 11px 0 0;
+}
+.trade-breakdown summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+}
+.trade-breakdown table {
+  margin: 5px 0;
+  min-width: 540px;
+}
+.trade-breakdown td {
+  font-size: 13px;
+}
+.scenario-files {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 13px;
+}
+.scenario-files button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.inline-error {
+  background: #fff0dc;
+  padding: 10px;
+  border-radius: 5px;
+  font-size: 14px;
+}
+#reply-basis {
+  display: block;
+  margin-bottom: 5px;
+}
+@media (max-width: 850px) {
+  .trade-controls {
+    grid-template-columns: 1fr 1fr;
+  }
+  .compare-grid {
+    grid-template-columns: 1fr 1.3fr;
+    gap: 10px;
+  }
+  .compare-table td {
+    font-size: 13px;
+  }
+}
+@media (max-width: 700px) {
+  .comparison {
+    padding: 15px;
+  }
+  .comparison .section-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+  .trade-controls {
+    gap: 8px;
+  }
+  .trade-effect {
+    padding: 12px 14px;
+  }
+  .scenario-files small {
+    width: 100%;
+  }
+  .compare-table td {
+    font-size: 13px;
+  }
+}

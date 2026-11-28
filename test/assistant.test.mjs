@@ -170,3 +170,59 @@ test("declines to price a scenario that was not run and ignores spurious instruc
   assert.equal(answerQuestion("abc", null).title, "Calcul indisponible");
   assert.equal(answerQuestion("", context).title, "Question hors périmètre");
 });
+
+test("a credit question explicitly identifies the absent risk instead of citing a holding", () => {
+  for (const q of [
+    "Le crédit explique-t-il la perte ?",
+    "La duration de crédit explique-t-elle le risque ?",
+    "Si les spreads augmentent, quelle ligne me coûte le plus ?",
+    "Ce scénario tient-il compte du défaut ?",
+  ]) {
+    const result = answerQuestion(q, context);
+    assert.match(result.text, /risque de crédit/);
+    assert.match(result.text, /exclus du calcul/);
+    assert.doesNotMatch(result.text, /€|Long/);
+  }
+});
+
+test("an unexecuted hypothetical cannot reuse an old mark even from a different curve", () => {
+  for (const q of [
+    "Si les taux remontent d’un demi-point, je perds combien ?",
+    "Combien je perds si la courbe se déforme ?",
+  ]) {
+    const result = answerQuestion(q, context);
+    assert.equal(result.title, "Tester un autre scénario");
+    assert.doesNotMatch(result.text, /€/);
+  }
+});
+
+test("transfer answers use A and B under the stated scenario for both gains and losses", () => {
+  for (const [q, before, after, expectedDirection] of [
+    ["Que change le transfert ?", -150, -125, "supérieur"],
+    ["Compare A et B", 150, 125, "inférieur"],
+    [
+      "Compare les résultats avant et après le transfert",
+      150,
+      150,
+      "identiques",
+    ],
+  ]) {
+    const result = answerQuestion(q, {
+      ...context,
+      comparison: {
+        amount: 1000,
+        before: { delta: before, dv01: 3 },
+        after: { delta: after, dv01: 2.5 },
+      },
+    });
+    assert.equal(result.title, "Effet du transfert à capital égal");
+    assert.match(result.text, new RegExp(expectedDirection));
+    assert.ok(result.text.includes(context.scenarioLabel));
+    assert.match(result.text, before > 0 ? /gain de/ : /perte de/);
+    if (before > 0) assert.doesNotMatch(result.text, /économis|perte/);
+  }
+  assert.equal(
+    answerQuestion("Compare A et B", context).title,
+    "Comparer A et B",
+  );
+});

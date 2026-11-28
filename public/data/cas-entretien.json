@@ -1,0 +1,136 @@
+{
+  "format": "bond-stress-lab",
+  "version": 1,
+  "engine": "euro-fixed-rate-v1",
+  "assumptions": {
+    "currency": "EUR",
+    "payments": "Annual fixed coupons; nominal repaid at maturity",
+    "valuation": "Immediately after coupon payment",
+    "discounting": "Continuously compounded zero-coupon spot rates",
+    "interpolation": "Linear in spot rate between tenors",
+    "historical": "Reprice unchanged remaining cash flows on the two 2022 curves",
+    "transfer": "Reinvest the full sale proceeds at base-curve prices without fees"
+  },
+  "inputs": {
+    "book": {
+      "source": {
+        "name": "Banque centrale européenne · Courbe zéro-coupon souveraine AAA en euros",
+        "url": "https://www.ecb.europa.eu/stats/financial_markets_and_interest_rates/euro_area_yield_curves/html/index.en.html",
+        "seriesUrl": "https://data.ecb.europa.eu/data/datasets/YC/YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y",
+        "compounding": "continuous",
+        "unit": "percent"
+      },
+      "tenors": [
+        1,
+        2,
+        3,
+        5,
+        7,
+        10
+      ],
+      "snapshots": [
+        {
+          "date": "2022-01-03",
+          "rates": [
+            -0.6921083122584712,
+            -0.6559376363513905,
+            -0.5919485634102015,
+            -0.4370044789930754,
+            -0.29130777651116224,
+            -0.12313716939961905
+          ],
+          "url": "https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_1Y+SR_2Y+SR_3Y+SR_5Y+SR_7Y+SR_10Y?startPeriod=2022-01-03&endPeriod=2022-01-03&detail=dataonly&format=csvdata"
+        },
+        {
+          "date": "2022-12-30",
+          "rates": [
+            2.460508380319062,
+            2.565336451215762,
+            2.5021101141580155,
+            2.4509074252665517,
+            2.4844824889074184,
+            2.555313576346965
+          ],
+          "url": "https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_1Y+SR_2Y+SR_3Y+SR_5Y+SR_7Y+SR_10Y?startPeriod=2022-12-30&endPeriod=2022-12-30&detail=dataonly&format=csvdata"
+        },
+        {
+          "date": "2026-11-26",
+          "rates": [
+            2.9669105619,
+            3.0307478957,
+            3.0237120903,
+            3.0528445422,
+            3.1447583496,
+            3.3053343107
+          ],
+          "url": "https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_1Y+SR_2Y+SR_3Y+SR_5Y+SR_7Y+SR_10Y?startPeriod=2026-11-26&endPeriod=2026-11-26&detail=dataonly&format=csvdata"
+        }
+      ]
+    },
+    "positions": [
+      {
+        "name": "Obligation 2 ans",
+        "years": 2,
+        "nominal": 40000,
+        "coupon": 2
+      },
+      {
+        "name": "Obligation 5 ans",
+        "years": 5,
+        "nominal": 35000,
+        "coupon": 3
+      },
+      {
+        "name": "Obligation 10 ans",
+        "years": 10,
+        "nominal": 25000,
+        "coupon": 3.5
+      }
+    ],
+    "mode": "parallel",
+    "shift": 100,
+    "target": 5000,
+    "transfer": {
+      "fromIndex": 2,
+      "toIndex": 0,
+      "amount": 10000
+    }
+  },
+  "result": {
+    "baseDate": "2026-11-26",
+    "shockBp": 100,
+    "reverseReachable": null,
+    "portfolio": {
+      "initialEUR": 99369.39,
+      "stressedEUR": 94914.74,
+      "changeEUR": -4454.65,
+      "dv01EUR": 46,
+      "changeByPositionEUR": [
+        -768.11,
+        -1603.8,
+        -2082.74
+      ]
+    },
+    "comparison": {
+      "proposed": {
+        "initialEUR": 99369.39,
+        "stressedEUR": 95540.29,
+        "changeEUR": -3829.09,
+        "dv01EUR": 39.37,
+        "changeByPositionEUR": [
+          -964.17,
+          -1603.8,
+          -1261.13
+        ]
+      },
+      "originalThreshold": {
+        "reachable": true,
+        "shiftBp": 112.7
+      },
+      "proposedThreshold": {
+        "reachable": true,
+        "shiftBp": 131.74
+      }
+    }
+  }
+}

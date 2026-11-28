@@ -1,3 +1,5 @@
+import { parseScenarioRequest } from "./commands.mjs";
+
 // Small supervised nearest-neighbour classifier. Each example is labelled by its
 // object key. The model only selects an explanation; it never estimates prices.
 const samples = {
@@ -92,6 +94,18 @@ const samples = {
     "Quelles échéances sont les plus sensibles par euro investi ?",
     "Comment faire baisser la sensibilité ?",
     "Quelle ligne alléger pour refaire le test ?",
+  ],
+  comparison: [
+    "Que change le transfert ?",
+    "Compare A et B",
+    "Quelle différence entre les portefeuilles A et B ?",
+    "Compare les résultats avant et après le transfert",
+    "Quel est l’effet du transfert à capital égal ?",
+    "Combien change le risque après la réallocation ?",
+    "Qu’est-ce que la redistribution change au résultat ?",
+    "En quoi B diffère-t-il de A ?",
+    "Le transfert a-t-il changé le gain ou la perte ?",
+    "Quel est l’impact du transfert entre les deux obligations ?",
   ],
   reverse: [
     "Quel choc atteint mon budget de perte ?",
@@ -277,6 +291,17 @@ export function answerQuestion(question, context) {
   )
     return outside();
   if (
+    /\b(?:credits?|spreads?|defaillances?)\b|\b(?:du defaut|risque de defaut|defaut de paiement)\b/.test(
+      q,
+    )
+  ) {
+    return answer(
+      "Risque de crédit hors modèle",
+      "La simulation mesure uniquement l’effet de la courbe des taux en euros. Elle suppose que chaque coupon et le nominal seront payés. Le risque de crédit, les écarts de rendement liés au crédit et les pertes de défaut sont exclus du calcul. Il est donc impossible d’attribuer une part de la variation affichée au crédit.",
+      "Hypothèses de valorisation",
+    );
+  }
+  if (
     !context ||
     !Array.isArray(context.rows) ||
     !context.rows.length ||
@@ -296,6 +321,15 @@ export function answerQuestion(question, context) {
   }
   // This assistant reads the current run; it cannot silently price an invented
   // scenario, position or amount mentioned in a question.
+  const pending = parseScenarioRequest(question);
+  if (pending) {
+    return answer(
+      "Tester un autre scénario",
+      pending.error ||
+        "Cette question demande un nouveau calcul. Applique le scénario demandé avant d’en lire le résultat.",
+      "Hypothèse à appliquer",
+    );
+  }
   const intent = classifyQuestion(question);
   const isUnitSensitivity =
     intent === "sensitivity" && /\b1\s*(?:pb|bp|point de base)\b/.test(q);
@@ -346,6 +380,44 @@ export function answerQuestion(question, context) {
       .filter((v) => typeof v === "string" && v.length)
       .join(" · ") || "Courbe de référence";
   const active = rows.filter((row) => row.nominal > 0);
+  if (intent === "comparison") {
+    const comparison = context.comparison;
+    if (!comparison)
+      return answer(
+        "Comparer A et B",
+        "Ouvre la comparaison à capital égal et choisis un transfert entre deux obligations pour mesurer son effet sur le même scénario.",
+        "Comparaison de portefeuilles",
+      );
+    const { before, after, amount } = comparison;
+    const difference = after.delta - before.delta;
+    const change =
+      Math.abs(difference) < 0.005
+        ? "Les deux impacts sont identiques au centime près."
+        : "Le résultat de B est " +
+          (difference > 0 ? "supérieur" : "inférieur") +
+          " de " +
+          money(difference) +
+          " à celui de A dans ce scénario.";
+    return answer(
+      "Effet du transfert à capital égal",
+      "Sous l’hypothèse « " +
+        context.scenarioLabel +
+        " », A affiche " +
+        effect(before.delta) +
+        " et B affiche " +
+        effect(after.delta) +
+        " après un transfert de " +
+        money(amount) +
+        " de valeur de marché. " +
+        change +
+        " La sensibilité à une hausse de 1 pb passe de " +
+        money(before.dv01) +
+        " à " +
+        money(after.dv01) +
+        ".",
+      "Comparaison A/B · " + context.baseLabel,
+    );
+  }
   if (
     !active.length &&
     !["source", "limits", "method", "ai"].includes(intent)
@@ -423,7 +495,9 @@ export function answerQuestion(question, context) {
     case "summary":
       return answer(
         "Bilan du scénario",
-        "Le portefeuille passe de " +
+        "Sous l’hypothèse « " +
+          context.scenarioLabel +
+          " », le portefeuille passe de " +
           money(currentValue) +
           " à " +
           money(shockedValue) +

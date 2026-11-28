@@ -1,7 +1,7 @@
 // A deliberately closed command grammar, separate from explanatory intent
 // classification. A similar-sounding question cannot mutate a simulation.
 const numeric = String.raw`[+-]?\s*\d+(?: \d{3})*(?:[,.]\d+)?`;
-const rateUnit = String.raw`(?:pb|bps?|points? de base|%|points? de pourcentage)`;
+const rateUnit = String.raw`(?:pb|bps?|%|points?(?: de base| de pourcentage)?)`;
 const euroUnit = String.raw`(?:€|eur|euros?)`;
 const amount = new RegExp("^(" + numeric + ")\\s*" + euroUnit + "$");
 const rate = new RegExp("^(" + numeric + ")\\s*(" + rateUnit + ")$");
@@ -11,7 +11,8 @@ const bounds = () => ({
     "Choisis un choc de −200 à +300 points de base, par pas de 1 pb (0,01 point de pourcentage).",
 });
 const clarify = () => ({
-  error: "Indique un seul choc et son unité, par exemple « Simule −75 pb ».",
+  error:
+    "Quelle variation de taux veux-tu tester ? Indique son sens et son unité, par exemple « Simule −75 pb ». Un demi-point de pourcentage correspond à 50 pb.",
 });
 
 function normalise(question) {
@@ -21,6 +22,7 @@ function normalise(question) {
     .replace(/\p{M}/gu, "")
     .replace(/[’‘]/g, "'")
     .replace(/[−–]/g, "-")
+    .replace(/[‑‐]/g, "-")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/[?!.,;]+$/g, "")
@@ -31,7 +33,14 @@ function normalise(question) {
 }
 
 function readShock(rest, direction) {
-  const parsed = rate.exec(rest);
+  // Keep the unit attached to the fraction: half a percentage point and
+  // half a basis point differ by a factor of 100.
+  const expressed = rest
+    .replace(/^un demi[- ]point\b/, "0,5 point")
+    .replace(/^un quart de point\b/, "0,25 point")
+    .replace(/^trois quarts de point\b/, "0,75 point")
+    .replace(/^un point\b/, "1 point");
+  const parsed = rate.exec(expressed);
   if (!parsed) return clarify();
   const rawNumber = parsed[1].trim();
   if (
@@ -55,7 +64,8 @@ function readShock(rest, direction) {
   }
   let value = numberValue(rawNumber);
   if (direction < 0) value = -Math.abs(value);
-  if (parsed[2] === "%" || parsed[2].endsWith("pourcentage")) value *= 100;
+  if (parsed[2] === "%" || /^points?(?: de pourcentage)?$/.test(parsed[2]))
+    value *= 100;
   const wholeBp = Math.round(value);
   if (
     !Number.isFinite(value) ||
@@ -72,7 +82,7 @@ export function parseScenarioRequest(question) {
   const q = normalise(question);
   // Negation and quoted requests can describe actions rather than instruct one.
   if (!q || /(?:\b(?:ne|non|sans|pas|jamais|sauf)\b|\bn'|[«»"“”])/.test(q))
-    return null;
+    return isHypotheticalRateQuestion(q) ? clarify() : null;
 
   const replay =
     /^(?:rejoue[rz]?|rejouons) (?:le )?(?:(?:scenario|choc|stress test|mouvement)(?: historique)? (?:de |d')?)?(?:l'annee |en )?(\d{4})$/.exec(
@@ -108,14 +118,25 @@ export function parseScenarioRequest(question) {
     return { mode: "reverse", target };
   }
 
+  const conditionalText = q
+    .replace(
+      /^(?:combien (?:est-ce que )?je (?:perds|gagne)|je (?:perds|gagne) combien|que se passe-t-il) si /,
+      "si ",
+    )
+    .replace(
+      /,? (?:je (?:perds|gagne) combien|combien (?:est-ce que )?je (?:perds|gagne)|quelle (?:sera |serait )?(?:ma|la) perte|que se passe-t-il)$/,
+      "",
+    );
   const conditional =
-    /^(?:et )?si (?:les taux|le taux) (mont(?:e|ent)|augment(?:e|ent)|grimp(?:e|ent)|baiss(?:e|ent)|diminu(?:e|ent)|recul(?:e|ent)|(?:progress|chut)(?:e|ent)) (?:de |d')(.+)$/.exec(
-      q,
+    /^(?:et )?si (?:les taux|le taux) ((?:re)?mont(?:e|ent)|augment(?:e|ent)|grimp(?:e|ent)|(?:re)?baiss(?:e|ent)|redescend(?:ent)?|diminu(?:e|ent)|recul(?:e|ent)|(?:progress|chut)(?:e|ent)) (?:de |d')(.+)$/.exec(
+      conditionalText,
     );
   if (conditional)
     return readShock(
       conditional[2],
-      /^(?:baiss|diminu|recul|chut)/.test(conditional[1]) ? -1 : 1,
+      /^(?:(?:re)?baiss|redescend|diminu|recul|chut)/.test(conditional[1])
+        ? -1
+        : 1,
     );
 
   const command =
@@ -137,5 +158,27 @@ export function parseScenarioRequest(question) {
       );
     if (shock) return readShock(shock[1], 0);
   }
-  return null;
+  // An unsupported hypothetical must not fall through to a summary of
+  // whichever shock happened to be selected before the question.
+  return isHypotheticalRateQuestion(q) ? clarify() : null;
+}
+
+function isHypotheticalRateQuestion(q) {
+  const subject = /\b(?:taux|courbe|choc|points?|pb|bps?|pour cent)\b/.test(q);
+  return (
+    subject &&
+    (/\b(?:si|supposons|supposant|hypothese ou|cas ou|en cas de)\b|\ben cas d'/.test(
+      q,
+    ) ||
+      /^(?:le |les )?taux (?:pass|remont|mont|descend|baiss|augment)\w*\b/.test(
+        q,
+      ) ||
+      /\b(?:demi[- ]pour cent)\b/.test(q) ||
+      /\b(?:avec|pour|apres|sous)\s+(?:un[e]? |le |la )?(?:hausse|baisse|variation|choc)\b/.test(
+        q,
+      ) ||
+      /\b(?:taux|courbe)\b.*\b(?:remontaient|montaient|baissaient|doublaient|chutaient|augmentaient)\b/.test(
+        q,
+      ))
+  );
 }
