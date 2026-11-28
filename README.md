@@ -1,5 +1,7 @@
 # Bond Stress Lab
 
+[Open the live demo](https://bond-stress-lab.vercel.app) · [Guide d’entretien en français](docs/entretien.md)
+
 How far would euro interest rates have to rise for a bond portfolio to lose €5,000? Bond Stress Lab answers that question by repricing each future payment. The French-language demo also shows which holding contributes most to the loss and how the answer changes when you edit the portfolio.
 
 ![Bond Stress Lab showing the effect of a parallel rate shock](docs/demo.png)
@@ -37,5 +39,3 @@ npm start
 Open [localhost on port 4173](http://localhost:4173). Run `npm test` for the automated checks. To update the bundled observations, run `npm run data:refresh` with internet access.
 
 Vercel serves the frontend from `public/` and runs `api/curves.js` for on-demand refreshes. The endpoint selects the most recent date common to all six tenors. Each bundled snapshot in `public/data/curves.json` includes a dated ECB query for reproducing it. [ECB euro area yield curves](https://www.ecb.europa.eu/stats/financial_markets_and_interest_rates/euro_area_yield_curves/html/index.en.html)
-
-[Présentation du projet en français](docs/entretien.md)
