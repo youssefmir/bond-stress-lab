@@ -78,9 +78,9 @@ function chart(tenors, base, shock) {
   const y = (rate) =>
     height - 24 - ((height - 38) * (rate - bottom)) / (top - bottom);
   const label = {
-    fill: "#c2d2cd",
+    fill: "#d4d4d4",
     "font-size": 12,
-    "font-family": "system-ui, sans-serif",
+    "font-family": "Helvetica Neue, Arial, sans-serif",
   };
   for (let i = 0; i <= Math.round((top - bottom) / step); i++) {
     const rate = bottom + i * step;
@@ -89,7 +89,7 @@ function chart(tenors, base, shock) {
       x2: width - 20,
       y1: y(rate),
       y2: y(rate),
-      stroke: "#375457",
+      stroke: "#414141",
       "stroke-width": 1,
     });
     add(
@@ -105,8 +105,8 @@ function chart(tenors, base, shock) {
       tenor + "a",
     );
   const traces = [
-    { rates: base, color: "#a7beb8", dash: "5 5" },
-    { rates: shock, color: "#d7efa1", dash: "none" },
+    { rates: base, color: "#b3b3b3", dash: "5 5" },
+    { rates: shock, color: "#00cfba", dash: "none" },
   ];
   for (const { rates, color, dash } of traces) {
     const points = tenors.map((t, i) => x(t) + "," + y(rates[i])).join(" ");
