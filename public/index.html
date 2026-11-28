@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#102d30" />
+    <meta
+      name="description"
+      content="Simulez le risque de taux d’un portefeuille obligataire avec les courbes de la BCE et un assistant de risque local."
+    />
+    <title>Bond Stress Lab · Analyse de portefeuille</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23102d30'/%3E%3Cpath d='M6 28 15 16 21 20 34 8M7 33l9-12 6 4 12-11' fill='none' stroke='%23d6ee92' stroke-width='2.4'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="shell nav">
+        <a class="brand" href="#analyse" aria-label="Bond Stress Lab, accueil"
+          ><span class="mark" aria-hidden="true">∿</span
+          ><span>Bond Stress Lab</span></a
+        >
+        <nav aria-label="Navigation principale">
+          <a href="#analyse">Simulation</a><a href="#assistant">Assistant</a
+          ><a href="#methode">Méthode</a>
+        </nav>
+        <a
+          class="repo"
+          href="https://github.com/youssefmir/bond-stress-lab"
+          target="_blank"
+          rel="noreferrer"
+          >GitHub <span aria-hidden="true">↗</span></a
+        >
+      </div>
+    </header>
+    <main class="shell" id="analyse">
+      <div class="intro">
+        <div>
+          <div class="eyebrow"><i></i> RISQUE DE TAUX</div>
+          <h1>Stress test obligataire</h1>
+          <p>Mesurez l’effet d’un mouvement des taux sur votre portefeuille.</p>
+        </div>
+        <div class="data-ctrl">
+          <button id="refresh" class="outline" type="button">
+            <span aria-hidden="true">⟳</span> Actualiser les taux</button
+          ><small id="fresh" role="status">Lecture des observations BCE…</small>
+        </div>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <section class="overview" aria-label="Résultat du scénario">
+        <div class="result">
+          <div class="caption">
+            <span class="small-line"></span> IMPACT DU SCÉNARIO
+          </div>
+          <div id="headline" class="big-number">—</div>
+          <p class="impact-line">
+            <span id="pct" class="badge">—</span
+            ><span id="summary">de la valeur initiale</span>
+          </p>
+          <div class="mini">
+            <div>
+              <span>Valeur initiale</span><strong id="initial">—</strong>
+            </div>
+            <div><span>Après le choc</span><strong id="ending">—</strong></div>
+          </div>
+        </div>
+        <div class="chart-pane">
+          <div class="chart-heading">
+            <h2>Courbe des taux</h2>
+            <span>Taux zéro-coupon (%)</span>
+          </div>
+          <svg
+            id="chart"
+            role="img"
+            aria-label="Comparaison des taux avant et après le choc"
+            viewBox="0 0 530 138"
+            preserveAspectRatio="none"
+          ></svg>
+          <div class="legend">
+            <span><i class="base"></i> Référence</span
+            ><span><i class="shock"></i> Scénario</span>
+          </div>
+        </div>
+      </section>
+      <section class="panel scenario" aria-labelledby="scenario-title">
+        <div class="section-head">
+          <h2 id="scenario-title">Scénario</h2>
+          <div class="seg" role="group" aria-label="Type de scénario">
+            <button data-mode="parallel" aria-pressed="true">
+              Choc parallèle</button
+            ><button data-mode="history" aria-pressed="false">
+              Rejouer 2022</button
+            ><button data-mode="reverse" aria-pressed="false">
+              Seuil de perte
+            </button>
+          </div>
+        </div>
+        <div class="control-row" id="parallel-controls">
+          <div class="control-text">
+            <label for="shift">Déplacement de la courbe</label
+            ><small>100 points de base = 1 point de pourcentage.</small>
+          </div>
+          <div class="slider">
+            <input
+              id="shift"
+              type="range"
+              min="-200"
+              max="300"
+              step="1"
+              value="100"
+            />
+            <div><span>−200 pb</span><span>+300 pb</span></div>
+          </div>
+          <output id="shift-output" for="shift">+100 pb</output>
+        </div>
+        <div class="control-row" id="history-controls" hidden>
+          <div class="control-text">
+            <strong>Du 3 janvier au 30 décembre 2022</strong
+            ><small
+              >Les deux courbes valorisent les mêmes flux, à maturité
+              constante.</small
+            >
+          </div>
+          <span class="control-note">Deux observations BCE</span>
+        </div>
+        <div class="control-row" id="reverse-controls" hidden>
+          <div class="control-text">
+            <label for="target">Perte à atteindre</label
+            ><small
+              >Recherche la hausse uniforme qui déclencherait cette
+              perte.</small
+            >
+          </div>
+          <label class="target-input"
+            ><input
+              id="target"
+              type="number"
+              min="0"
+              max="1000000000"
+              step="0.01"
+              value="5000"
+              aria-label="Perte cible en euros"
+            />
+            €</label
+          ><output id="reverse-output" for="target"></output>
+        </div>
+      </section>
+      <div class="lower">
+        <section
+          class="panel positions"
+          id="portefeuille"
+          aria-labelledby="portfolio-title"
+        >
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">ATTRIBUTION</div>
+              <h2 id="portfolio-title">Portefeuille</h2>
+            </div>
+            <button id="edit" class="outline compact">Modifier</button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <caption class="sr">
+                Variation de valeur par obligation
+              </caption>
+              <thead>
+                <tr>
+                  <th>Titre fictif</th>
+                  <th>Nominal</th>
+                  <th>Impact</th>
+                </tr>
+              </thead>
+              <tbody id="positions"></tbody>
+            </table>
+          </div>
+          <div class="dv">
+            <span
+              >Sensibilité à +1 pb
+              <abbr
+                title="Perte de valeur pour une hausse uniforme des taux de 0,01 point de pourcentage"
+                >DV01</abbr
+              ></span
+            ><strong id="dv01">—</strong>
+          </div>
+        </section>
+        <section
+          class="panel analyst"
+          id="assistant"
+          aria-labelledby="assistant-title"
+        >
+          <div class="section-head">
+            <div>
+              <div class="eyebrow teal"><i></i> IA LOCALE</div>
+              <h2 id="assistant-title">Assistant de risque</h2>
+            </div>
+            <span class="analyst-icon" aria-hidden="true">✳</span>
+          </div>
+          <div id="reply" aria-live="polite">
+            <h3 id="reply-title">Lecture du scénario</h3>
+            <p id="reply-text"></p>
+            <small id="reply-source"></small>
+          </div>
+          <div class="prompts">
+            <button
+              data-ask="Quelle position explique le plus la variation du portefeuille ?"
+            >
+              Principal contributeur</button
+            ><button data-ask="Et si les taux montent de 75 pb ?">
+              Simuler +75 pb</button
+            ><button data-ask="D’où viennent les données de taux ?">
+              Source des taux
+            </button>
+          </div>
+          <form id="ask">
+            <label for="question" class="sr">Votre question sur le risque</label
+            ><input
+              id="question"
+              placeholder="Quel choc ferait perdre 5 000 € ?"
+              maxlength="320"
+              required
+              autocomplete="off"
+            /><button type="submit">Analyser</button>
+          </form>
+        </section>
+      </div>
+      <section class="panel method" id="methode">
+        <details id="details">
+          <summary>
+            Méthode et données <span>Consulter les hypothèses</span>
+          </summary>
+          <div class="methods">
+            <div>
+              <h3>Valorisation</h3>
+              <p>
+                Chaque obligation fictive verse un coupon annuel fixe et
+                rembourse son nominal à l’échéance. Chaque flux est actualisé au
+                taux zéro-coupon BCE de son année, en capitalisation continue.
+                Les taux manquants entre deux échéances sont interpolés
+                linéairement.
+              </p>
+            </div>
+            <div>
+              <h3>Lecture du risque</h3>
+              <p>
+                Les variations sont instantanées. Le rejeu de 2022 conserve les
+                mêmes flux aux deux dates. Il exclut les coupons encaissés entre
+                les dates, le risque de crédit, la liquidité et les frais. Le
+                seuil de perte recherche un choc de 0 à +1 000 pb.
+              </p>
+            </div>
+            <div>
+              <h3>Assistant local</h3>
+              <p>
+                Un classifieur entraîné sur des exemples de questions françaises
+                identifie le sujet. La réponse utilise les chiffres du scénario
+                affiché. Une commande comme « Simule +75 pb » lance un nouveau calcul.
+                Les questions et les montants du portefeuille restent dans le navigateur.
+              </p>
+            </div>
+            <div>
+              <h3>Observations de la BCE</h3>
+              <p>
+                Courbe souveraine AAA en euros, échéances de 1 à 10 ans. Le
+                bouton d’actualisation cherche la dernière date commune aux six
+                échéances.
+              </p>
+              <div class="sources" id="sources"></div>
+            </div>
+          </div>
+        </details>
+      </section>
+    </main>
+    <footer class="shell">
+      <span>Bond Stress Lab</span
+      ><span>Projet indépendant · Portefeuille fictif · EUR</span>
+    </footer>
+    <dialog id="editor">
+      <form id="edit-form">
+        <div class="section-head">
+          <h2>Modifier le portefeuille</h2>
+          <button type="button" id="close" aria-label="Fermer" class="quiet">
+            ×
+          </button>
+        </div>
+        <p>
+          Modifiez le nominal de chaque obligation. Les coupons et les échéances
+          restent fixes.
+        </p>
+        <div id="edit-fields"></div>
+        <div class="dialog-actions">
+          <button class="outline" type="button" id="reset">
+            Rétablir l’exemple</button
+          ><button type="submit" class="primary">Appliquer</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>
